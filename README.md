@@ -71,6 +71,52 @@ npm run dev
 | 整改记录 | `rectify` | 整改记录 | 整改事项、责任班组、整改期限 |
 | 竣工移交 | `completion` | 竣工移交 | 移交项目、移交日期、接收单位 |
 
+## S11 签证计量单 / 施工执行交割单（分段交割专项）
+
+题设场景：**17 号签证给 L4 原批准 12 米（[0,12]）**；测量员确认实测起点到第 4 米 `[0,4]`；
+另一班组（第二施工班 B-02）已领 `[4,10]` 施工执行交割单，并经作业日志确认 `[4,7]` 已施工；
+减量到 **9 米**的审批按已确认的 `[4,7]` 回报发起并确认，现行生效范围调整为 `[0,9]`。
+随后班组在交接页提交尚未核实的 `[7,9]` 申报，迟到的纸质交班记录补报 `[6,8]`
+（与 `[4,7]` 相交于 `[6,7]`），重送补报按去重键合并。核对 `[7,9]` 后：
+`[7,8]` 有纸质来源覆盖、`[8,9]` 为唯一可续办区间，由同一班组按新单 `SG-JG-17-02` 续办。
+**最终不变量：完工并集 `[0,8]` 共 8 米（重传不累加）；可续办 `[8,9]` 1 米；
+已完成/已交办有效范围最大终点 9 米；L40 的同名班组及其记录挂第 40 号签证链路，全程排除。**
+
+两张专用页面（侧边导航进入）：
+
+| 页面 | 路由 | 职责 |
+| --- | --- | --- |
+| 签证计量单 | `/visa-measure` | 旧签证 12 米依据、减量 9 米审批、分段台账与每段原测来源、L40 排除清单、流转记录、PM 动作 |
+| 施工执行交割单 | `/execution-handover` | 交割单清单（旧单 4-10 裁切到生效范围）、可续办区间、待核核对区、7-9 核对结论、班组自定义段落提交 |
+
+后端领域实现：
+
+- `backend/app/services/segments.py`：半开区间并集/交集/差集/切分（相交段落按现场记量）。
+- `backend/app/services/settlement.py`：场景夹具、减量发起/确认、回报入账与去重、段落核对、
+  交办守卫（越界、与已实测相交、未核实申报外派均拒绝）、两页快照与一键流程。
+- `backend/app/routers/settlement.py`：`/api/settlement/*` 专用接口（注册顺序先于通用 `/api/{module}`）。
+- `backend/app/services/visa_measure.py`、`execution_handover.py`：把同一领域投影到通用资源契约
+  `/api/visa_measure`、`/api/execution_handover`（含动作分派）。
+- 数据保存在 `backend/runtime/workbench.sqlite3` 的 `visa_settlement` 聚合文档中；
+  新模块键 `visa_measure`、`execution_handover` 已加入 `app/seed.py`。
+
+一键执行题设全流程并自检（重置→按序动作→断言全部硬约束→打印两页核对）：
+
+```bash
+cd backend
+.venv/bin/python scripts/s11_scenario.py        # 退出码 0 表示全部不变量通过
+.venv/bin/python -m pytest tests/test_settlement_s11.py -q   # 若环境装有 pytest
+```
+
+HTTP 核验示例：
+
+```bash
+curl http://127.0.0.1:8000/api/settlement/snapshot
+curl -X POST http://127.0.0.1:8000/api/settlement/run-flow   # 重置并重放规定动作
+```
+
+前端类型检查与构建：`cd frontend && npm run build`。
+
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。

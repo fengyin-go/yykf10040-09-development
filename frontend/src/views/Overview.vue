@@ -20,7 +20,7 @@
       </thead>
       <tbody>
         <tr v-for="row in moduleRows" :key="row.name">
-          <td>{{ row.name }}</td>
+          <td>{{ moduleName(row.name) }}</td>
           <td>{{ row.created }}</td>
           <td>{{ row.pending }}</td>
           <td>{{ row.abnormal }}</td>
@@ -34,10 +34,22 @@
 import { onMounted, ref } from 'vue'
 
 import { fetchJson } from '@/api/client'
+import { MODULES } from '@/data/modules'
 
 type Overview = {
   cards: { label: string; value: number }[]
   modules: { name: string; created: number; pending: number; abnormal: number }[]
+}
+
+const MODULE_NAME_MAP: Record<string, string> = Object.fromEntries(
+  MODULES.map((item) => [item.key, item.name]),
+)
+MODULE_NAME_MAP.visa_settlement = '签证交割结算（S11 聚合）'
+MODULE_NAME_MAP.visa_measure = '签证计量单'
+MODULE_NAME_MAP.execution_handover = '施工执行交割单'
+
+function moduleName(key: string): string {
+  return MODULE_NAME_MAP[key] ?? key
 }
 
 const cards = ref<Overview['cards']>([])

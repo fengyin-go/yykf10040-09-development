@@ -4,6 +4,11 @@ from __future__ import annotations
 from typing import Any
 
 SEED_ROWS: dict[str, list[dict[str, Any]]] = {
+    # S11 签证计量 / 施工执行交割：聚合场景由 app.services.settlement 自持，
+    # 这里登记模块键以保证仓库表与通用概览包含两个专用单据模块。
+    "visa_settlement": [],
+    "visa_measure": [],
+    "execution_handover": [],
     "daily_log": [{'id': 1,
   'status': '草稿',
   'pending': True,
